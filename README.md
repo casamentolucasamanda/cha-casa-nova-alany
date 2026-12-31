@@ -1,157 +1,84 @@
-# Casamento Amanda & Lucas — Site
+# Entre velinhas e chaves! 🎂🔑 — Alany e Daniel
 
-Site do casamento com **lista de presentes via PIX**, **confirmação de presença** e **painel administrativo para os noivos**.
+Site de **Aniversário + Chá de Casa Nova** com confirmação de presença (RSVP), lista de mimos simbólicos e painel administrativo dos anfitriões.
+
+- **Data:** 09 de janeiro de 2027 (sábado)
+- **Horário:** 18h30
+- **Local:** Restaurante Camarões (Natal/RN)
 
 ## Arquitetura
 
-A aplicação é um monólito em duas camadas servidas pelo mesmo domínio/origem:
+A aplicação é um monólito em duas camadas servidas pelo mesmo domínio/origem, sem mudanças de infraestrutura em relação ao projeto original:
 
 | Camada | Onde vive | O que é |
 |---|---|---|
-| **SPA (frontend)** | Raiz do repositório (`index.html`, `js/`, `css/`) | SPA em JavaScript puro (ES Modules, sem build). Roteamento por `history.pushState` em `js/app.js`. |
-| **API (backend)** | `laravel_core/` | Laravel 11 + Sanctum (sessão via cookie). As rotas `/api/*` e `/sanctum/*` são respondidas por `index.php` na raiz. |
+| **SPA (frontend)** | Raiz do repositório (`index.html`, `js/`, `css/`) | SPA em JavaScript puro (ES Modules, sem build). Roteamento por `history.pushState` em `js/app.js`; paleta verde sálvia em `css/style.css`. |
+| **API (backend)** | `laravel_core/` | Laravel 11 + Sanctum (sessão via cookie), autenticação por **login e senha**, MySQL. |
 
-O `.htaccess` da raiz já faz o roteamento:
+O `.htaccess` da raiz encaminha `/api/*` e `/sanctum/*` para `index.php` (Laravel) e qualquer outra URL para `index.html` (SPA). O document root é a **raiz do repositório**.
 
-1. `/api/*` e `/sanctum/*` → `index.php` (Laravel);
-2. qualquer outra URL (ex.: `/login`, `/lista-de-presentes`) → `index.html` (SPA).
+### Persistência e autenticação
 
-Por isso o **document root** do servidor web é a **raiz do repositório** (não `laravel_core/public`).
+Todos os dados ficam no **MySQL** (tabelas `users`, `presencas`, `presentes`, `locais`, `mensagens`, `pix_configs`, `sessions`). Não há Firebase, Supabase ou JSON.
 
-### Fluxo de dados
+- O login usa `username` + `password` (hash bcrypt) e sessão cookie via Sanctum (`auth:sanctum`).
+- A role administrativa dos anfitriões continua sendo `'noivos'` **internamente** (compatibilidade com `CheckNoivosRole` e `bootstrap/app.php`), exibida na interface como **Anfitriões**.
+- Convidados têm role `'convidado'`: acessam RSVP, local e lista de mimos; não acessam o painel.
 
-```
-Navegador ──> Apache (container web) ──┬── /api/* ──> Laravel ──> MySQL (container db)
-                                      └── /*.html ──> index.html (SPA estática)
-```
+## Subindo localmente com Docker Compose
 
-O QR Code PIX é gerado por um serviço externo (`api.qrserver.com`), então a máquina precisa de acesso à internet para o fluxo de pagamento.
-
-## Pré-requisitos
-
-- Docker Engine **24+**
-- Docker Compose **v2.20+** (requerido para `depends_on` com `service_completed_successfully`)
-- Portas livres: **80** (site), **3307** (MySQL) — alteráveis no `docker-compose.yml`
-
-## Subindo o sistema localmente
-
-Tudo é orquestrado por um único arquivo `docker-compose.yml` na raiz do projeto:
+Pré-requisitos: Docker Engine 24+ e Docker Compose v2.20+. Portas livres: **80** (site) e **3307** (MySQL).
 
 ```bash
-# Sobe o banco, executa as migrations e inicia o servidor web
 docker compose up -d --build
-```
-
-As **migrations são executadas automaticamente** pelo serviço `migrate` durante a subida (o `web` só inicia depois que elas terminam). Na primeira vez, se quiser também popular com dados de demonstração:
-
-```bash
+# Primeira vez (ou para repopular os mimos/convidados de exemplo):
 docker compose exec web php artisan db:seed --force
 ```
 
-Acesse o site em: **http://localhost**
+Acesse: **http://localhost** · phpMyAdmin opcional: `docker compose --profile tools up -d` → http://localhost:8081 (`celebracao` / `celebracao`).
 
-> **APP_KEY**: se o `laravel_core/.env` não existir (clonado do zero), gere a chave antes de usar o login:
-> ```bash
-> docker compose exec web php artisan key:generate
-> ```
+> `APP_KEY` já está definida no `docker-compose.yml`; não é necessário criar `laravel_core/.env` para o ambiente local.
 
-### Contas de demonstração (após o `db:seed`)
+### Credenciais de demonstração (após `db:seed`)
 
-| Perfil | Usuário | Senha |
+| Perfil | Login | Senha |
 |---|---|---|
-| Noivos (admin) | `usuario` | `senha` |
-| Convidado | `convidado` | `casamento2026` |
+| Anfitriões (admin) | `alany` | `CasaNova2027` |
+| Convidado de teste | `convidado` | `Celebracao2027` |
 
-> O `db:seed` usa `firstOrCreate`, então pode ser executado várias vezes sem duplicar dados.
+> **Antes de publicar:** altere essas senhas (no painel: aba *Lista de Convidados* → editar o anfitrião; ou via banco) e cadastre os convidados reais com login e senha individuais. O `db:seed` usa `firstOrCreate` e não duplica dados.
 
-### Ferramenta de banco (opcional)
+## Funcionalidades
 
-```bash
-docker compose --profile tools up -d   # phpMyAdmin em http://localhost:8081 (casamento/casamento)
-```
+### Convidado (após login)
+- **Confirmar Presença (RSVP):** confirma ou recusa presença para o jantar no Restaurante Camarões; exibe o status atual (`Confirmado`, `Pendente`, `Não comparecerá`) e observações/restrições alimentares.
+- **Lista de Mimos:** exibe nome, valor e status (`Disponível` / `Reservado`). Um mimo disponível pode ser reservado por um único convidado; o sistema registra automaticamente o nome de quem reservou e bloqueia novas reservas do mesmo item. Se configurado PIX, oferece copia-e-cola opcional para contribuição.
+- **Local:** data `09/01/2027`, horário `18h30`, Restaurante Camarões, botão **Abrir no Mapa** e mapa incorporado.
 
-## Como funciona a orquestração
+### Painel dos Anfitriões (`/dashboard`)
+Abas **Resumo**, **Lista de Convidados** e **Lista de Mimos**:
+- **Convidados:** cadastrar (nome, login, senha), editar, excluir e visualizar status de RSVP.
+- **Mimos:** cadastrar/editar (nome, valor R$, descrição e imagem/ícone opcionais), visualizar status da reserva e quem reservou, confirmar/desmarcar recebimento (com data do registro), liberar reserva e excluir mimo.
+- **Configuração PIX (opcional):** chave, nome do recebedor e cidade; sem chave configurada, o botão PIX não aparece para os convidados.
 
-O `docker-compose.yml` define os serviços:
+Rotas principais: `/`, `/login`, `/confirmar-presenca`, `/lista-de-mimos`, `/local`, `/dashboard`, `/gerenciar-convidados`, `/painel-mimos` (mantidas aliases `/lista-de-presentes` e `/painel-presentes`).
 
-### 1. `web` — Apache + PHP 8.2
-- Imagem construída a partir de `docker/web/Dockerfile` (`php:8.2-apache` + extensões `pdo_mysql`, `mbstring`, `zip` + módulos `rewrite`/`headers` + Composer).
-- Faz bind mount do repositório em `/var/www/html` — **toda edição no código aparece na hora** (sem rebuild).
-- Variáveis de ambiente definidas no Compose (host do banco, domínios do Sanctum, etc.) **têm precedência sobre o `laravel_core/.env`**, pois o phpdotenv não sobrescreve variáveis já existentes no ambiente.
-- `working_dir` aponta para `laravel_core`, então comandos `php artisan ...` funcionam direto via `docker compose exec`.
+## Configuração para publicação
 
-### 2. `migrate` — execução automática das migrations
-- Container de **uso único** (mesma imagem do `web`) que roda `php artisan migrate --force`.
-- Sobe **após** o banco ficar saudável (`service_healthy`) e **antes** do `web` (`service_completed_successfully`).
-- É idempotente: pode rodar a cada `docker compose up` sem repetir tabelas já criadas.
-
-### 3. `db` — MySQL 8
-- Banco `casamento`, usuário `casamento`, senha `casamento`.
-- Dados persistidos em volume nomeado `dbdata` (não somem com `docker compose down`).
-- `healthcheck` garante que as migrations só rodem com o banco pronto.
-
-### 4. `phpmyadmin` — opcional (perfil `tools`)
-- Conveniência para inspecionar as tabelas durante o desenvolvimento.
-
-## Configuração importante
-
-As variáveis abaixo **precisam** estar coerentes entre o Compose e o `.env`:
-
-| Variável | Valor local | Por quê |
-|---|---|---|
-| `APP_URL` | `http://localhost` | Origem usada em links gerados pelo Laravel |
-| `SANCTUM_STATEFUL_DOMAINS` | `localhost,127.0.0.1,localhost:80,127.0.0.1:80` | Permite o cookie de sessão do Sanctum na SPA |
-| `SESSION_DOMAIN` | `localhost` | Escopo do cookie de sessão |
-| `DB_HOST` | `db` | Nome do serviço no Compose (não `127.0.0.1`) |
-
-Se trocar a porta do site no Compose, atualize `APP_URL`, `SANCTUM_STATEFUL_DOMAINS` e o `SESSION_DOMAIN` de acordo.
+1. **`.env` de produção (InfinityFree/hosting):** manter as credenciais do MySQL de produção, `APP_URL` com o domínio real, `SANCTUM_STATEFUL_DOMAINS` incluindo o domínio (com porta, se houver), `SESSION_DOMAIN`, `APP_KEY` válida e `APP_DEBUG=false`. **Não** use as credenciais do `docker-compose.yml` em produção.
+2. **Migrations:** executar `php artisan migrate --force` no servidor (ou pelo botão *Migrar Banco* do painel). A migration `2027_01_01_000001_adaptar_celebracao_velinhas_e_chaves` adapta o banco antigo e adiciona `recebido_em`.
+3. **Dados:** rodar `php artisan db:seed --force` uma vez para criar a conta de anfitrião, o local e os mimos iniciais; depois ajustar/excluir os mimos e convidados de exemplo no painel.
+4. **Mapa:** o botão *Abrir no Mapa* usa uma busca por “Restaurante Camarões Natal RN”. Se souber a unidade exata, substitua `MAPA_CAMAROES` em `js/views/home.js` e `js/views/local.js` (e o `mapa_iframe` em `LocalSeeder.php` / registro `locais` do banco).
+5. **PIX:** se quiser contribuições via PIX, preencha a chave real no painel (*Lista de Mimos → Configuração opcional do PIX*). Nenhuma chave fictícia é semeada.
 
 ## Comandos úteis
 
 ```bash
 docker compose ps                    # status dos serviços
-docker compose logs -f web           # logs do Apache/PHP (erros do Laravel aparecem aqui)
-docker compose logs migrate          # resultado das migrations na última subida
-docker compose logs -f db            # logs do MySQL
-docker compose restart web           # reinicia só o servidor web
-docker compose exec web bash         # shell dentro do container web
-docker compose exec web php artisan route:list        # lista as rotas da API
-docker compose exec web php artisan migrate           # roda as migrations manualmente
-docker compose exec web php artisan migrate:fresh --seed  # zera o banco e repopula
-docker compose up -d --force-recreate migrate         # reexecuta as migrations
-docker compose down                  # para os containers (dados do banco preservados)
+docker compose logs -f web           # logs do Apache/PHP
+docker compose logs migrate          # resultado das migrations
+docker compose exec web php artisan db:seed --force
+docker compose exec web php artisan migrate:fresh --seed  # zera e repopula o banco local
+docker compose down                  # para os containers (dados preservados)
 docker compose down -v               # para e apaga o volume do banco (destrutivo!)
 ```
-
-## Resolução de problemas
-
-**Não consegue acessar `http://localhost`?**
-- Confira se a porta 80 não está em uso: `docker compose ps` e `sudo lsof -i :80`.
-- Se a porta 80 estiver ocupada, troque `"80:80"` para outra (ex.: `"8080:80"`) no `docker-compose.yml` e atualize `APP_URL`/`SANCTUM_STATEFUL_DOMAINS` de acordo.
-
-**O serviço `web` não sobe?**
-- Ele só inicia após o `migrate` concluir com sucesso. Verifique `docker compose logs migrate` — se houver erro, corrija e rode `docker compose up -d --force-recreate migrate web`.
-
-**Erro de permissão de escrita no `laravel_core/storage`?**
-- O Apache roda como `www-data` no container. Garanta permissão de escrita:
-  ```bash
-  chmod -R 777 laravel_core/storage
-  ```
-
-**Erro de conexão com o banco?**
-- O `DB_HOST` precisa ser `db` (nome do serviço), nunca `127.0.0.1` — dentro do Compose cada serviço acessa os outros pelo nome.
-
-**`vendor/` ausente (clonou sem os diretórios grandes)?**
-- Instale as dependências dentro do container:
-  ```bash
-  docker compose exec web composer install
-  ```
-
-**Login não persiste / "Não autenticado" mesmo logado?**
-- Confira se `SANCTUM_STATEFUL_DOMAINS` inclui a origem exata usada no navegador (porta incluída).
-
-## Produção (InfinityFree)
-
-O `laravel_core/.env` aponta para o MySQL da InfinityFree. **Nunca** deixe credenciais reais de produção nos arquivos de configuração locais; no servidor, o `.env` é gerenciado pelo painel da hospedagem e está fora do controle de versão (ignorado pelo `.gitignore`).
-
-> ⚠️ O `docker-compose.yml` é exclusivamente para desenvolvimento local. O ambiente de produção usa Apache/LAMP da InfinityFree, onde as migrations são executadas pelo botão "Migrar Banco" do painel administrativo.

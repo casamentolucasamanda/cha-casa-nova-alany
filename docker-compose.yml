@@ -1,17 +1,21 @@
-name: casamento
+name: velinhas-e-chaves
 
 # Ambiente compartilhado entre os serviços do Laravel.
 # As variáveis de ambiente do Compose têm precedência sobre o laravel_core/.env.
 x-app-env: &app-env
+  APP_NAME: "Entre velinhas e chaves!"
   APP_ENV: local
   APP_DEBUG: "true"
   APP_URL: "http://localhost"
+  APP_KEY: "base64:D0DdXBT5Pk+CPdRKC47LuNOCwy4mYATI83+GghMm1+Q="
+  APP_TIMEZONE: "America/Fortaleza"
+  APP_LOCALE: "pt_BR"
   DB_CONNECTION: mysql
   DB_HOST: db
   DB_PORT: "3306"
-  DB_DATABASE: casamento
-  DB_USERNAME: casamento
-  DB_PASSWORD: casamento
+  DB_DATABASE: celebracao
+  DB_USERNAME: celebracao
+  DB_PASSWORD: celebracao
   # Domínios permitidos pelo Sanctum para cookie/sessão da SPA
   SANCTUM_STATEFUL_DOMAINS: "localhost,127.0.0.1,localhost:80,127.0.0.1:80"
   SESSION_DOMAIN: ""
@@ -22,12 +26,12 @@ x-app-env: &app-env
 services:
   db:
     image: mysql:8.0
-    container_name: casamento_db
+    container_name: velinhas_db
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: casamento
-      MYSQL_USER: casamento
-      MYSQL_PASSWORD: casamento
+      MYSQL_DATABASE: celebracao
+      MYSQL_USER: celebracao
+      MYSQL_PASSWORD: celebracao
       MYSQL_ROOT_PASSWORD: root
     ports:
       # Porta do host (à esquerda) -> porta do container (à direita)
@@ -40,11 +44,10 @@ services:
       timeout: 5s
       retries: 20
 
-  # Executa as migrations do banco toda vez que os serviços sobem
-  # (idempotente: `php artisan migrate` só aplica o que ainda não foi aplicado).
+  # Executa as migrations do banco toda vez que os serviços sobem (idempotente)
   migrate:
     build: ./docker/web
-    container_name: casamento_migrate
+    container_name: velinhas_migrate
     restart: "no"
     working_dir: /var/www/html/laravel_core
     volumes:
@@ -57,7 +60,7 @@ services:
 
   web:
     build: ./docker/web
-    container_name: casamento_web
+    container_name: velinhas_web
     restart: unless-stopped
     working_dir: /var/www/html/laravel_core
     depends_on:
@@ -68,14 +71,19 @@ services:
       - "80:80"
     volumes:
       - ./:/var/www/html
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Apache roda com o mesmo UID/GID do código montado do host,
+      # permitindo gravar storage/ e bootstrap/cache/ sem alterar permissões no host.
+      APACHE_RUN_USER: "#1000"
+      APACHE_RUN_GROUP: "#1000"
 
   # Ferramenta opcional para inspecionar o banco:
   # habilite com: docker compose --profile tools up -d  (http://localhost:8081)
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
     profiles: ["tools"]
-    container_name: casamento_phpmyadmin
+    container_name: velinhas_phpmyadmin
     restart: unless-stopped
     depends_on:
       db:

@@ -57,6 +57,11 @@ class User extends Authenticatable
         return $this->role === 'noivos';
     }
 
+    public function isAnfitriao(): bool
+    {
+        return $this->isNoivo();
+    }
+
     public function presenca(): HasOne
     {
         return $this->hasOne(Presenca::class);

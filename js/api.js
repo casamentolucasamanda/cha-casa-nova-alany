@@ -48,7 +48,6 @@ function verificar401(response) {
     return false;
 }
 
-// Helper para realizar requisições à API garantindo validação de erro e respostas JSON
 async function safeJsonFetch(url, options = {}) {
     const defaultOptions = getFetchOptions();
     const finalOptions = {
@@ -66,7 +65,7 @@ async function safeJsonFetch(url, options = {}) {
         throw new Error('Não autenticado');
     }
     if (response.status === 403) {
-        throw new Error('Acesso restrito apenas aos noivos');
+        throw new Error('Acesso restrito aos anfitriões da celebração');
     }
 
     const contentType = response.headers.get('content-type') || '';
@@ -136,6 +135,7 @@ export const API = {
         return { status: 'sucesso' };
     },
 
+    // --- Convidado ---
     async getPresenca() {
         return await safeJsonFetch('/api/presenca');
     },
@@ -148,18 +148,31 @@ export const API = {
         });
     },
 
-    async getPresentes() {
+    async getMimos() {
         return await safeJsonFetch('/api/presentes');
     },
 
-    async escolherPresente(presenteId) {
+    async getPresentes() {
+        return this.getMimos();
+    },
+
+    async reservarMimo(mimoId) {
         return await safeJsonFetch('/api/escolher-presente', {
             method: 'POST',
-            body: JSON.stringify({ presente_id: presenteId }),
+            body: JSON.stringify({ presente_id: mimoId }),
             headers: { 'Content-Type': 'application/json' }
         });
     },
 
+    async escolherPresente(mimoId) {
+        return this.reservarMimo(mimoId);
+    },
+
+    async getLocal() {
+        return await safeJsonFetch('/api/local');
+    },
+
+    // --- Painel administrativo ---
     async getConvidados() {
         return await safeJsonFetch('/api/painel-noivos/convidados');
     },
@@ -178,6 +191,92 @@ export const API = {
         });
     },
 
+    async getDashboardAnfitrioes() {
+        return await safeJsonFetch('/api/painel-noivos/resumo');
+    },
+
+    async getDashboardNoivos() {
+        return this.getDashboardAnfitrioes();
+    },
+
+    async getPainelMimos() {
+        return await safeJsonFetch('/api/painel-noivos/presentes');
+    },
+
+    async getPainelNoivosPresentes() {
+        return this.getPainelMimos();
+    },
+
+    async cadastrarMimo(nome, valorEstimado, descricao, imagemUrl) {
+        return await safeJsonFetch('/api/presentes', {
+            method: 'POST',
+            body: JSON.stringify({
+                nome,
+                descricao: descricao || null,
+                valor_estimado: valorEstimado ?? null,
+                imagem_url: imagemUrl || null
+            }),
+            headers: { 'Content-Type': 'application/json' }
+        });
+    },
+
+    async cadastrarPresente(nome, descricao, valorEstimado, imagemUrl) {
+        return this.cadastrarMimo(nome, valorEstimado, descricao, imagemUrl);
+    },
+
+    async duplicarMimo(mimoId) {
+        return await safeJsonFetch(`/api/presentes/${mimoId}/duplicar`, {
+            method: 'POST'
+        });
+    },
+
+    async atualizarMimo(mimoId, nome, valorEstimado, descricao, imagemUrl) {
+        return await safeJsonFetch(`/api/presentes/${mimoId}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+                nome,
+                descricao: descricao || null,
+                valor_estimado: valorEstimado ?? null,
+                imagem_url: imagemUrl || null
+            }),
+            headers: { 'Content-Type': 'application/json' }
+        });
+    },
+
+    async atualizarPresente(mimoId, nome, descricao, valorEstimado, imagemUrl) {
+        return this.atualizarMimo(mimoId, nome, valorEstimado, descricao, imagemUrl);
+    },
+
+    async alternarRecebimentoMimo(mimoId) {
+        return await safeJsonFetch(`/api/presentes/${mimoId}/receber`, {
+            method: 'POST'
+        });
+    },
+
+    async confirmarRecebimentoPresente(mimoId) {
+        return this.alternarRecebimentoMimo(mimoId);
+    },
+
+    async liberarReservaMimo(mimoId) {
+        return await safeJsonFetch(`/api/presentes/${mimoId}/liberar`, {
+            method: 'POST'
+        });
+    },
+
+    async removerMimo(mimoId) {
+        return await safeJsonFetch(`/api/presentes/${mimoId}`, {
+            method: 'DELETE'
+        });
+    },
+
+    async enviarMensagemMimo(mimoId, mensagem) {
+        return await safeJsonFetch(`/api/presentes/${mimoId}/mensagem`, {
+            method: 'POST',
+            body: JSON.stringify({ mensagem }),
+            headers: { 'Content-Type': 'application/json' }
+        });
+    },
+
     async salvarPixConfig(dados) {
         return await safeJsonFetch('/api/pix-config', {
             method: 'PUT',
@@ -186,56 +285,7 @@ export const API = {
         });
     },
 
-    async getDashboardNoivos() {
-        return await safeJsonFetch('/api/painel-noivos/resumo');
-    },
-
-    async getPainelNoivosPresentes() {
-        return await safeJsonFetch('/api/painel-noivos/presentes');
-    },
-
-    async cadastrarPresente(nome, descricao, valorEstimado, imagemUrl) {
-        return await safeJsonFetch('/api/presentes', {
-            method: 'POST',
-            body: JSON.stringify({ nome, descricao: descricao || null, valor_estimado: valorEstimado ?? null, imagem_url: imagemUrl || null }),
-            headers: { 'Content-Type': 'application/json' }
-        });
-    },
-
-    async duplicarPresente(presenteId) {
-        return await safeJsonFetch(`/api/presentes/${presenteId}/duplicar`, {
-            method: 'POST'
-        });
-    },
-
-    async atualizarPresente(presenteId, nome, descricao, valorEstimado, imagemUrl) {
-        return await safeJsonFetch(`/api/presentes/${presenteId}`, {
-            method: 'PUT',
-            body: JSON.stringify({ nome, descricao: descricao || null, valor_estimado: valorEstimado ?? null, imagem_url: imagemUrl || null }),
-            headers: { 'Content-Type': 'application/json' }
-        });
-    },
-
-    async confirmarRecebimentoPresente(presenteId) {
-        return await safeJsonFetch(`/api/presentes/${presenteId}/receber`, {
-            method: 'POST'
-        });
-    },
-
-    async enviarMensagemPresente(presenteId, mensagem) {
-        return await safeJsonFetch(`/api/presentes/${presenteId}/mensagem`, {
-            method: 'POST',
-            body: JSON.stringify({ mensagem }),
-            headers: { 'Content-Type': 'application/json' }
-        });
-    },
-
     async migrarBanco() {
         return await safeJsonFetch('/api/admin/migrate');
-    },
-
-    async getLocal(tipo) {
-        const url = tipo ? `/api/local?tipo=${encodeURIComponent(tipo)}` : '/api/local';
-        return await safeJsonFetch(url);
     }
 };

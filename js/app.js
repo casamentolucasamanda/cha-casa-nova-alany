@@ -3,8 +3,6 @@ import LoginView from './views/login.js';
 import PresencaView from './views/presenca.js';
 import PresentesView from './views/presentes.js';
 import LocalView from './views/local.js';
-import CerimoniaView from './views/cerimonia.js';
-import RecepcaoView from './views/recepcao.js';
 import DashboardView from './views/dashboard.js';
 import PresentesNoivosView from './views/presentesNoivos.js';
 import ConvidadosView from './views/convidados.js';
@@ -14,12 +12,12 @@ const routes = {
     '/': HomeView,
     '/login': LoginView,
     '/confirmar-presenca': PresencaView,
-    '/lista-de-presentes': PresentesView,
+    '/lista-de-mimos': PresentesView,
+    '/lista-de-presentes': PresentesView, // compatibilidade com links antigos
     '/local': LocalView,
-    '/cerimonia': CerimoniaView,
-    '/recepcao': RecepcaoView,
     '/dashboard': DashboardView,
-    '/painel-presentes': PresentesNoivosView,
+    '/painel-mimos': PresentesNoivosView,
+    '/painel-presentes': PresentesNoivosView, // compatibilidade com links antigos
     '/gerenciar-convidados': ConvidadosView
 };
 
@@ -27,7 +25,7 @@ function isAuthenticated() {
     return localStorage.getItem('is_logged') === 'true';
 }
 
-// Iniciais do nome para o avatar (ex.: "Amanda e Lucas" -> "AL")
+// Iniciais do nome para o avatar (ex.: "Alany e Daniel" -> "AD")
 function getInitials(nome) {
     if (!nome) return '?';
     const partes = nome.trim().split(/\s+/).filter(Boolean);
@@ -40,19 +38,20 @@ function getInitials(nome) {
 // Atualiza dinamicamente a navbar baseada no estado de autenticação
 function atualizarMenu() {
     const loginBtnContainer = document.getElementById('nav-login-container');
-    const noivosContainer = document.getElementById('nav-noivos-container');
+    const anfitrioesContainer = document.getElementById('nav-anfitrioes-container');
     const autenticado = isAuthenticated();
+    // A role 'noivos' é mantida internamente como papel administrativo.
+    const isAnfitriao = autenticado && localStorage.getItem('user_role') === 'noivos';
 
-    // Submenu administrativo visível apenas para os noivos
-    if (noivosContainer) {
-        noivosContainer.innerHTML = (autenticado && localStorage.getItem('user_role') === 'noivos')
+    if (anfitrioesContainer) {
+        anfitrioesContainer.innerHTML = isAnfitriao
             ? `
             <div class="dropdown">
-                <a class="nav-link py-2 px-3 text-secondary fw-semibold text-nowrap dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">Área dos Noivos</a>
+                <a class="nav-link py-2 px-3 fw-semibold text-nowrap dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">Painel</a>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="/dashboard" data-link>Painel de Controle</a></li>
-                    <li><a class="dropdown-item" href="/painel-presentes" data-link>Gerenciar Presentes</a></li>
-                    <li><a class="dropdown-item" href="/gerenciar-convidados" data-link>Gerenciar Convidados</a></li>
+                    <li><a class="dropdown-item" href="/dashboard" data-link>Resumo do Painel</a></li>
+                    <li><a class="dropdown-item" href="/gerenciar-convidados" data-link>Lista de Convidados</a></li>
+                    <li><a class="dropdown-item" href="/painel-mimos" data-link>Lista de Mimos</a></li>
                 </ul>
             </div>`
             : '';
@@ -61,12 +60,12 @@ function atualizarMenu() {
     if (!loginBtnContainer) return;
 
     if (autenticado) {
-        const nome = localStorage.getItem('user_name') || 'Usuário';
+        const nome = localStorage.getItem('user_name') || 'Convidado';
         loginBtnContainer.innerHTML = `
             <div class="dropdown">
                 <a class="nav-link py-2 px-2 d-flex align-items-center gap-2 text-nowrap" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false" title="${nome}">
-                    <span class="avatar-casamento">${getInitials(nome)}</span>
-                    <span class="text-secondary fw-semibold small">${nome}</span>
+                    <span class="avatar-celebracao">${getInitials(nome)}</span>
+                    <span class="fw-semibold small">${nome}</span>
                 </a>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li><span class="dropdown-item-text small text-muted">Logado como ${nome}</span></li>
@@ -76,7 +75,7 @@ function atualizarMenu() {
             </div>`;
     } else {
         loginBtnContainer.innerHTML = `
-            <a class="btn btn-casamento px-4 text-dark ms-lg-2 text-nowrap" href="/login" data-link>Entrar</a>`;
+            <a class="btn btn-celebracao px-4 text-nowrap ms-lg-2" href="/login" data-link>Entrar</a>`;
     }
 }
 
@@ -84,7 +83,10 @@ let sessaoVerificada = false;
 
 const router = async () => {
     const path = window.location.pathname;
-    const rotasProtegidas = ['/confirmar-presenca', '/lista-de-presentes', '/local', '/cerimonia', '/recepcao', '/dashboard', '/painel-presentes', '/gerenciar-convidados'];
+    const rotasProtegidas = [
+        '/confirmar-presenca', '/lista-de-mimos', '/lista-de-presentes', '/local',
+        '/dashboard', '/painel-mimos', '/painel-presentes', '/gerenciar-convidados'
+    ];
 
     if (!sessaoVerificada && (isAuthenticated() || rotasProtegidas.includes(path))) {
         try {
@@ -107,7 +109,7 @@ const router = async () => {
             }
         }
     }
-    
+
     if (rotasProtegidas.includes(path) && !isAuthenticated()) {
         sessionStorage.setItem('redirect_after_login', path);
         window.history.pushState({}, '', '/login');
@@ -117,9 +119,9 @@ const router = async () => {
         return;
     }
 
-    // Painel e gestão de presentes são exclusivos dos noivos
-    const rotasNoivos = ['/dashboard', '/painel-presentes', '/gerenciar-convidados'];
-    if (rotasNoivos.includes(path) && localStorage.getItem('user_role') !== 'noivos') {
+    // Painel e gestão são exclusivos dos anfitriões (role administrativa 'noivos')
+    const rotasAdmin = ['/dashboard', '/painel-mimos', '/painel-presentes', '/gerenciar-convidados'];
+    if (rotasAdmin.includes(path) && localStorage.getItem('user_role') !== 'noivos') {
         window.history.pushState({}, '', '/');
         const homeView = routes['/'];
         document.getElementById('app').innerHTML = await homeView();
@@ -130,10 +132,9 @@ const router = async () => {
     const view = routes[path] || (() => '<h2 class="text-center mt-5">Página não encontrada</h2>');
     const htmlContent = await view();
     document.getElementById('app').innerHTML = htmlContent;
-    atualizarMenu(); // Ajusta os botões após a troca de tela
+    atualizarMenu();
 };
 
-// Fecha todos os dropdowns abertos
 function fecharDropdowns() {
     document.querySelectorAll('.dropdown-menu.show').forEach(menu => {
         menu.classList.remove('show');
@@ -142,7 +143,6 @@ function fecharDropdowns() {
     });
 }
 
-// Fecha o menu mobile (navbar collapse)
 function fecharNavbar() {
     const navbar = document.getElementById('navbarNav');
     if (navbar && navbar.classList.contains('show')) {
@@ -151,7 +151,6 @@ function fecharNavbar() {
     }
 }
 
-// Captura cliques globais (Links normais e o botão dinâmico de Logout)
 document.addEventListener('click', async e => {
     const link = e.target.closest('[data-link]');
     if (link) {
@@ -163,21 +162,19 @@ document.addEventListener('click', async e => {
         return;
     }
 
-    // Fecha dropdowns e navbar ao clicar fora
     if (!e.target.closest('.navbar')) {
         fecharDropdowns();
         fecharNavbar();
     } else if (!e.target.closest('.dropdown')) {
         fecharDropdowns();
     }
-    
+
     if (e.target.id === 'btn-logout') {
         try {
             await API.logout();
             window.history.pushState({}, '', '/');
             router();
         } catch (err) {
-            // Se houver falha de rede, limpa localmente de qualquer forma
             localStorage.removeItem('is_logged');
             localStorage.removeItem('user_role');
             localStorage.removeItem('user_name');

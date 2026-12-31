@@ -10,23 +10,23 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Cadastro da Conta dos Noivos (Administradores)
+        // Anfitriões da celebração (role 'noivos' mantida internamente para o middleware/admin)
         User::firstOrCreate(
-            ['username' => 'usuario'],
+            ['username' => 'alany'],
             [
-                'name' => 'usuario',
-                'email' => 'usuario@gmail.com',
-                'password' => Hash::make('senha'),
+                'name' => 'Alany e Daniel 🤍',
+                'email' => null,
+                'password' => Hash::make('CasaNova2027'),
                 'role' => 'noivos',
             ]
         );
 
-        // 2. Cadastro de um Convidado de Teste
+        // Convidado de teste para validar o fluxo de RSVP e reserva de mimos
         User::firstOrCreate(
             ['username' => 'convidado'],
             [
                 'name' => 'Família Silva (Convidado Teste)',
-                'password' => Hash::make('casamento2026'),
+                'password' => Hash::make('Celebracao2027'),
                 'role' => 'convidado',
             ]
         );

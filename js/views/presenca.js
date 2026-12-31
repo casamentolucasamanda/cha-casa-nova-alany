@@ -1,7 +1,13 @@
 import { API } from '../api.js';
 
+function badgeStatus(status) {
+    if (status === 'Confirmado') return '<span class="badge badge-disponivel fs-6 px-3 py-2">✓ Confirmado</span>';
+    if (status === 'Não comparecerá') return '<span class="badge badge-ausente fs-6 px-3 py-2">Não comparecerá</span>';
+    return '<span class="badge badge-pendente fs-6 px-3 py-2">Pendente</span>';
+}
+
 export default async function PresencaView() {
-    let presencaData = { ja_respondido: false, confirmado: null, observacoes: '' };
+    let presencaData = { ja_respondido: false, confirmado: null, status: 'Pendente', observacoes: '' };
 
     try {
         presencaData = await API.getPresenca();
@@ -11,122 +17,88 @@ export default async function PresencaView() {
 
     setTimeout(() => {
         const form = document.getElementById('form-presenca');
-        if (form) {
-            form.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                
-                const btnSubmit = form.querySelector('button[type="submit"]');
-                btnSubmit.disabled = true;
-                btnSubmit.innerText = 'Guardando resposta...';
+        if (!form) return;
 
-                const confirmado = document.getElementById('confirmado-sim').checked;
-                const observacoes = document.getElementById('observacoes').value;
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btnSubmit = form.querySelector('button[type="submit"]');
+            btnSubmit.disabled = true;
+            btnSubmit.innerText = 'Salvando resposta...';
 
-                try {
-                    const res = await API.confirmarPresenca(confirmado, observacoes);
-                    
-                    document.getElementById('app').innerHTML = `
-                        <div class="row justify-content-center text-center">
-                            <div class="col-md-6 card-casamento p-5">
-                                <h2 class="serif-font ${confirmado ? 'text-success' : 'text-secondary'} mb-3">
-                                    ${confirmado ? '✨ Presença Confirmada!' : '💌 Resposta Registrada'}
-                                </h2>
-                                <p class="lead text-muted fs-6 mb-4">${res.mensagem}</p>
-                                ${observacoes ? `<p class="small text-muted border p-2 rounded bg-light">Sua observação: <em>"${observacoes}"</em></p>` : ''}
-                                <div class="d-flex gap-2 justify-content-center mt-4">
-                                    <a href="/presenca" data-link class="btn btn-outline-secondary rounded-pill px-4 btn-sm">Editar Resposta</a>
-                                    <a href="/" data-link class="btn btn-casamento px-4 btn-sm">Voltar ao Início</a>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                } catch (err) {
-                    alert('Sua sessão expirou ou ocorreu um erro. Faça login novamente.');
-                    window.history.pushState({}, '', '/login');
-                    window.dispatchEvent(new Event('popstate'));
-                }
-            });
-        }
+            const confirmado = document.getElementById('confirmado-sim').checked;
+            const observacoes = document.getElementById('observacoes').value.trim();
 
-        const btnRefazer = document.getElementById('btn-refazer-resposta');
-        if (btnRefazer) {
-            btnRefazer.addEventListener('click', () => {
+            try {
+                const res = await API.confirmarPresenca(confirmado, observacoes);
                 window.history.pushState({}, '', '/confirmar-presenca');
                 window.dispatchEvent(new Event('popstate'));
-            });
-        }
+                setTimeout(() => {
+                    const alerta = document.getElementById('rsvp-feedback');
+                    if (alerta) {
+                        alerta.textContent = res.mensagem || 'Resposta registrada com sucesso!';
+                        alerta.classList.remove('d-none');
+                    }
+                }, 100);
+            } catch (err) {
+                alert(err.message || 'Erro ao registrar sua resposta.');
+                btnSubmit.disabled = false;
+                btnSubmit.innerText = 'Salvar Minha Resposta';
+            }
+        });
     }, 50);
 
-    if (presencaData.ja_respondido) {
-        const statusText = presencaData.confirmado ? 'Presença Confirmada' : 'Ausência Registrada';
-        const statusBadgeClass = presencaData.confirmado ? 'bg-success' : 'bg-secondary';
-
-        return `
-            <div class="row justify-content-center">
-                <div class="col-md-6 card-casamento p-5 text-center">
-                    <h3 class="serif-font mb-3">Confirmação de Presença</h3>
-                    <p class="text-muted small mb-4">Você já respondeu à confirmação de presença para o grande dia.</p>
-                    
-                    <div class="p-4 border rounded-3 bg-white mb-4 shadow-sm">
-                        <span class="badge ${statusBadgeClass} fs-6 px-3 py-2 rounded-pill mb-3">${statusText}</span>
-                        ${presencaData.observacoes ? `<p class="text-muted mb-0 small"><strong>Sua observação:</strong> ${presencaData.observacoes}</p>` : ''}
-                        ${presencaData.updated_at ? `<p class="text-muted small mt-2 mb-0" style="font-size: 0.8rem;">Registrado em ${presencaData.updated_at}</p>` : ''}
-                    </div>
-
-                    <form id="form-presenca" class="mt-4 text-start border-top pt-4">
-                        <h5 class="serif-font mb-3 text-center">Deseja alterar sua resposta?</h5>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Sua Presença</label>
-                            <div class="d-flex gap-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="confirmado" id="confirmado-sim" value="1" ${presencaData.confirmado ? 'checked' : ''}>
-                                    <label class="form-check-label" for="confirmado-sim">Sim, eu irei!</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="confirmado" id="confirmado-nao" value="0" ${!presencaData.confirmado ? 'checked' : ''}>
-                                    <label class="form-check-label" for="confirmado-nao">Infelizmente não poderei ir</label>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Observações ou Restrições Alimentares (Opcional)</label>
-                            <textarea id="observacoes" class="form-control" rows="2">${presencaData.observacoes || ''}</textarea>
-                        </div>
-                        <button type="submit" class="btn btn-casamento w-100 py-2">Atualizar Resposta</button>
-                    </form>
-                </div>
-            </div>
-        `;
-    }
+    const statusAtual = presencaData.status || 'Pendente';
 
     return `
         <div class="row justify-content-center">
-            <div class="col-md-6 card-casamento p-4">
-                <h3 class="serif-font mb-3 text-center">Confirmar Presença</h3>
-                <p class="text-center text-muted small mb-4">Confirme sua presença individual para celebrarmos juntos este momento especial.</p>
-                
-                <form id="form-presenca">
+            <div class="col-md-7 col-lg-6 card-celebracao p-4 p-md-5">
+                <div class="text-center mb-4">
+                    <p class="home-eyebrow mb-2">Entre velinhas e chaves! 🎂🔑</p>
+                    <h2 class="serif-font mb-2">Confirmar Presença</h2>
+                    <p class="texto-convite mx-auto small">
+                        Confirme sua presença para o jantar de aniversário e Chá de Casa Nova no <strong>Restaurante Camarões</strong>, em 09/01/2027 às 18h30.
+                    </p>
+                </div>
+
+                <div id="rsvp-feedback" class="alert alert-success d-none text-center small py-2" role="alert"></div>
+
+                <div class="p-3 rounded-3 bg-light border text-center mb-4">
+                    <small class="text-muted d-block mb-2">Seu status atual</small>
+                    ${badgeStatus(statusAtual)}
+                    ${presencaData.updated_at ? `<div class="text-muted mt-2" style="font-size:0.78rem;">Registrado em ${presencaData.updated_at}</div>` : ''}
+                </div>
+
+                <form id="form-presenca" class="text-start">
                     <div class="mb-4">
-                        <label class="form-label fw-semibold d-block">Você comparecerá ao casamento?</label>
-                        <div class="d-flex gap-4">
+                        <label class="form-label fw-semibold d-block">Você vai celebrar com a gente?</label>
+                        <div class="d-flex flex-column flex-sm-row gap-3">
                             <div class="form-check">
-                                <input class="form-check-input" type="radio" name="confirmado" id="confirmado-sim" value="1" checked>
-                                <label class="form-check-label fw-medium" for="confirmado-sim">Sim, com certeza!</label>
+                                <input class="form-check-input" type="radio" name="confirmado" id="confirmado-sim" value="1"
+                                    ${presencaData.confirmado !== false ? 'checked' : ''}>
+                                <label class="form-check-label fw-medium" for="confirmado-sim">Sim, estarei lá! 🥂</label>
                             </div>
                             <div class="form-check">
-                                <input class="form-check-input" type="radio" name="confirmado" id="confirmado-nao" value="0">
-                                <label class="form-check-label text-muted" for="confirmado-nao">Infelizmente não poderei ir</label>
+                                <input class="form-check-input" type="radio" name="confirmado" id="confirmado-nao" value="0"
+                                    ${presencaData.confirmado === false ? 'checked' : ''}>
+                                <label class="form-check-label" for="confirmado-nao">Infelizmente não poderei ir</label>
                             </div>
                         </div>
                     </div>
-                    
+
                     <div class="mb-4">
-                        <label class="form-label fw-semibold">Observações ou Restrições (Opcional)</label>
-                        <textarea id="observacoes" class="form-control" rows="3" placeholder="Ex: Intolerância a lactose, alergias, recado para os noivos..."></textarea>
+                        <label class="form-label fw-semibold">Observações ou restrições alimentares (opcional)</label>
+                        <textarea id="observacoes" class="form-control" rows="3"
+                            placeholder="Ex.: alergias, intolerâncias ou um recado carinhoso...">${presencaData.observacoes || ''}</textarea>
                     </div>
-                    
-                    <button type="submit" class="btn btn-casamento w-100 py-2 mt-2">Salvar Minha Resposta</button>
+
+                    <button type="submit" class="btn btn-celebracao w-100 py-2">
+                        ${presencaData.ja_respondido ? 'Atualizar Minha Resposta' : 'Salvar Minha Resposta'}
+                    </button>
                 </form>
+
+                <div class="text-center mt-4">
+                    <a href="/" data-link class="small text-salvia fw-semibold text-decoration-none">← Voltar ao Início</a>
+                </div>
             </div>
         </div>
     `;

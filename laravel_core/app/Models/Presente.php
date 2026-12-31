@@ -2,14 +2,16 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids; // Importa a trait de UUID
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Presente extends Model
 {
-    use HasUuids; // Ativa o UUID para este modelo
+    use HasUuids;
+
+    protected $table = 'presentes';
 
     protected $fillable = [
         'nome',
@@ -17,11 +19,14 @@ class Presente extends Model
         'valor_estimado',
         'imagem_url',
         'user_id',
-        'recebido'
+        'recebido',
+        'recebido_em',
     ];
 
     protected $casts = [
         'recebido' => 'boolean',
+        'recebido_em' => 'datetime',
+        'valor_estimado' => 'decimal:2',
     ];
 
     public function comprador(): BelongsTo

@@ -45,7 +45,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Cadastro de novos usuários (Exclusivo para uso dos Noivos).
+     * Cadastro de novos usuários (Exclusivo para uso dos anfitriões).
      */
     public function register(Request $request)
     {

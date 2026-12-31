@@ -1,17 +1,34 @@
 import { API } from '../api.js';
 
-// Exibe um valor monetário em formato brasileiro para preencher os inputs
+function escapeHtml(texto) {
+    return String(texto ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+}
+
 function formatarValorInput(valor) {
     if (valor === null || valor === undefined || valor === '') return '';
     return String(valor).replace('.', ',');
 }
 
-// Abre o modal de edição do presente selecionado
-function abrirModalEdicao(presente, aoSalvar) {
-    let modalEl = document.getElementById('modal-editar-presente');
+function parseValor(valorRaw) {
+    const bruto = String(valorRaw ?? '').trim();
+    if (bruto === '') return null;
+    const normalizado = bruto.includes(',')
+        ? bruto.replace(/\./g, '').replace(',', '.')
+        : bruto;
+    const numero = parseFloat(normalizado);
+    return Number.isFinite(numero) ? numero : null;
+}
+
+function abrirModalEdicao(mimo, aoSalvar) {
+    let modalEl = document.getElementById('modal-editar-mimo');
     if (!modalEl) {
         modalEl = document.createElement('div');
-        modalEl.id = 'modal-editar-presente';
+        modalEl.id = 'modal-editar-mimo';
         modalEl.className = 'modal fade';
         modalEl.tabIndex = -1;
         document.body.appendChild(modalEl);
@@ -20,57 +37,56 @@ function abrirModalEdicao(presente, aoSalvar) {
     modalEl.innerHTML = `
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
-                <div class="modal-header border-0 pb-0 position-relative">
-                    <h5 class="modal-title serif-font fw-bold text-success">✏️ Editar Presente</h5>
-                    <button type="button" class="btn-close position-absolute end-0 me-3" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title serif-font fw-bold text-salvia">✏️ Editar Mimo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
                 </div>
-                <form id="form-editar-presente">
+                <form id="form-editar-mimo">
                     <div class="modal-body p-4">
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Nome do Presente *</label>
-                            <input type="text" id="editar-presente-nome" class="form-control" required maxlength="255" value="${presente.nome}">
+                            <label class="form-label fw-semibold">Nome do mimo *</label>
+                            <input type="text" id="editar-mimo-nome" class="form-control" required maxlength="255" value="${escapeHtml(mimo.nome)}">
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Valor Estimado (R$)</label>
-                            <input type="text" id="editar-presente-valor" class="form-control" inputmode="decimal" value="${formatarValorInput(presente.valor_estimado)}" placeholder="Ex: 250,00">
+                            <label class="form-label fw-semibold">Valor (R$)</label>
+                            <input type="text" id="editar-mimo-valor" class="form-control" inputmode="decimal" value="${formatarValorInput(mimo.valor_estimado)}" placeholder="Ex.: 150,00">
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Descrição</label>
-                            <textarea id="editar-presente-descricao" class="form-control" maxlength="500" rows="2" placeholder="Ex: Conjunto completo de panelas">${presente.descricao || ''}</textarea>
+                            <label class="form-label fw-semibold">Descrição curta (opcional)</label>
+                            <textarea id="editar-mimo-descricao" class="form-control" maxlength="500" rows="2" placeholder="Ex.: Um carinho para o novo lar">${escapeHtml(mimo.descricao || '')}</textarea>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Link da Imagem (URL)</label>
-                            <input type="url" id="editar-presente-imagem" class="form-control" placeholder="https://exemplo.com/foto.jpg" value="${presente.imagem_url || ''}">
+                            <label class="form-label fw-semibold">Ícone / Imagem (URL opcional)</label>
+                            <input type="text" id="editar-mimo-imagem" class="form-control" placeholder="/images/sofa.png ou https://..." value="${escapeHtml(mimo.imagem_url || '')}">
                         </div>
                     </div>
                     <div class="modal-footer border-0 justify-content-center pt-0 pb-4">
-                        <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" id="btn-salvar-edicao" class="btn btn-casamento px-4">Salvar Alterações</button>
+                        <button type="button" class="btn btn-outline-salvia px-4" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" id="btn-salvar-mimo" class="btn btn-celebracao px-4">Salvar Alterações</button>
                     </div>
                 </form>
             </div>
         </div>
     `;
 
-    const bsModal = new bootstrap.Modal(modalEl);
+    const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
     bsModal.show();
 
-    document.getElementById('form-editar-presente').addEventListener('submit', async (e) => {
+    document.getElementById('form-editar-mimo').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const btn = document.getElementById('btn-salvar-edicao');
-        const nome = document.getElementById('editar-presente-nome').value.trim();
-        const descricao = document.getElementById('editar-presente-descricao').value.trim();
-        const imagemUrl = document.getElementById('editar-presente-imagem').value.trim();
-        const valorRaw = document.getElementById('editar-presente-valor').value.replace(',', '.');
-        const valor = valorRaw !== '' ? parseFloat(valorRaw) : null;
+        const btn = document.getElementById('btn-salvar-mimo');
+        const nome = document.getElementById('editar-mimo-nome').value.trim();
+        const valor = parseValor(document.getElementById('editar-mimo-valor').value);
+        const descricao = document.getElementById('editar-mimo-descricao').value.trim();
+        const imagemUrl = document.getElementById('editar-mimo-imagem').value.trim();
 
         btn.disabled = true;
         btn.innerText = 'Salvando...';
         try {
-            await aoSalvar(presente.id, nome, descricao, valor, imagemUrl);
+            await aoSalvar(mimo.id, nome, valor, descricao, imagemUrl);
             bsModal.hide();
         } catch (err) {
-            alert(err.message || 'Erro ao salvar presente.');
+            alert(err.message || 'Erro ao salvar mimo.');
             btn.disabled = false;
             btn.innerText = 'Salvar Alterações';
         }
@@ -78,12 +94,37 @@ function abrirModalEdicao(presente, aoSalvar) {
 }
 
 export default function PresentesNoivosView() {
-    let presentesCache = [];
+    let mimosCache = [];
 
     setTimeout(() => {
-        carregarPresentes();
+        carregarMimos();
 
-        // Formulário de configuração do PIX
+        const formNovoMimo = document.getElementById('form-novo-mimo');
+        if (formNovoMimo) {
+            formNovoMimo.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = formNovoMimo.querySelector('button[type="submit"]');
+                const nome = document.getElementById('novo-mimo-nome').value.trim();
+                const valor = parseValor(document.getElementById('novo-mimo-valor').value);
+                const descricao = document.getElementById('novo-mimo-descricao').value.trim();
+                const imagemUrl = document.getElementById('novo-mimo-imagem').value.trim();
+
+                btn.disabled = true;
+                btn.innerText = 'Adicionando...';
+                try {
+                    await API.cadastrarMimo(nome, valor, descricao, imagemUrl);
+                    formNovoMimo.reset();
+                    alert('Mimo adicionado com sucesso!');
+                    carregarMimos();
+                } catch (err) {
+                    alert(err.message || 'Erro ao adicionar mimo.');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerText = 'Adicionar Mimo';
+                }
+            });
+        }
+
         const formPixConfig = document.getElementById('form-pix-config');
         if (formPixConfig) {
             formPixConfig.addEventListener('submit', async (e) => {
@@ -102,7 +143,7 @@ export default function PresentesNoivosView() {
                 try {
                     await API.salvarPixConfig(dados);
                     alert('Configuração PIX salva com sucesso!');
-                    carregarPresentes();
+                    carregarMimos();
                 } catch (err) {
                     alert(err.message || 'Erro ao salvar configuração PIX.');
                 } finally {
@@ -112,95 +153,60 @@ export default function PresentesNoivosView() {
             });
         }
 
-        // Formulário para os noivos cadastrarem um novo presente
-        const formNovoPresente = document.getElementById('form-novo-presente');
-        if (formNovoPresente) {
-            formNovoPresente.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const btn = formNovoPresente.querySelector('button[type="submit"]');
-                const nome = document.getElementById('novo-presente-nome').value.trim();
-                const descricao = document.getElementById('novo-presente-descricao').value.trim();
-                const imagemUrl = document.getElementById('novo-presente-imagem').value.trim();
-                const valorRaw = document.getElementById('novo-presente-valor').value.replace(',', '.');
-                const valor = valorRaw !== '' ? parseFloat(valorRaw) : null;
-
-                btn.disabled = true;
-                btn.innerText = 'Adicionando...';
-                try {
-                    await API.cadastrarPresente(nome, descricao, valor, imagemUrl);
-                    formNovoPresente.reset();
-                    alert('Presente adicionado com sucesso!');
-                    carregarPresentes();
-                } catch (err) {
-                    alert(err.message || 'Erro ao adicionar presente.');
-                } finally {
-                    btn.disabled = false;
-                    btn.innerText = '+';
-                }
-            });
-        }
-
-        // Delegação de eventos para a lista de presentes
-        const container = document.getElementById('lista-presentes-noivos');
+        const container = document.getElementById('lista-mimos-noivos');
         if (container) {
             container.addEventListener('click', async (e) => {
-                if (e.target.matches('.btn-editar-presente')) {
-                    const id = e.target.getAttribute('data-presente-id');
-                    const item = presentesCache.find(p => p.id === id);
-                    if (!item) return;
-                    abrirModalEdicao(item, async (pid, nome, descricao, valor, imgUrl) => {
-                        await API.atualizarPresente(pid, nome, descricao, valor, imgUrl);
-                        alert('Presente atualizado com sucesso!');
-                        carregarPresentes();
+                const btn = e.target.closest('button[data-acao]');
+                if (!btn) return;
+                const acao = btn.getAttribute('data-acao');
+                const id = btn.getAttribute('data-id');
+                const item = mimosCache.find(m => m.id === id);
+
+                if (acao === 'editar' && item) {
+                    abrirModalEdicao(item, async (mid, nome, valor, descricao, imagemUrl) => {
+                        await API.atualizarMimo(mid, nome, valor, descricao, imagemUrl);
+                        alert('Mimo atualizado com sucesso!');
+                        carregarMimos();
                     });
+                    return;
                 }
 
-                if (e.target.matches('.btn-duplicar-presente')) {
-                    const btn = e.target;
+                if (acao === 'receber') {
                     btn.disabled = true;
-                    btn.innerText = 'Duplicando...';
                     try {
-                        await API.duplicarPresente(btn.getAttribute('data-presente-id'));
-                        alert('Presente duplicado com sucesso!');
-                        carregarPresentes();
+                        const resp = await API.alternarRecebimentoMimo(id);
+                        alert(resp.mensagem || 'Status atualizado!');
+                        carregarMimos();
                     } catch (err) {
-                        alert(err.message || 'Erro ao duplicar presente.');
+                        alert(err.message || 'Erro ao atualizar recebimento.');
                         btn.disabled = false;
-                        btn.innerText = '📋 Duplicar';
                     }
+                    return;
                 }
 
-                if (e.target.matches('.btn-confirmar-recebido')) {
-                    const btn = e.target;
+                if (acao === 'liberar') {
+                    if (!confirm('Liberar a reserva deste mimo? Ele voltará a ficar disponível para outro convidado.')) return;
                     btn.disabled = true;
-                    btn.innerText = 'Confirmando...';
                     try {
-                        await API.confirmarRecebimentoPresente(btn.getAttribute('data-presente-id'));
-                        carregarPresentes();
+                        await API.liberarReservaMimo(id);
+                        alert('Reserva liberada com sucesso!');
+                        carregarMimos();
                     } catch (err) {
-                        alert(err.message || 'Erro ao confirmar recebimento.');
+                        alert(err.message || 'Erro ao liberar reserva.');
                         btn.disabled = false;
-                        btn.innerText = 'Confirmar Recebimento';
                     }
+                    return;
                 }
 
-                if (e.target.matches('.btn-enviar-msg')) {
-                    const id = e.target.getAttribute('data-presente-id');
-                    const textarea = container.querySelector(`[data-presente-msg="${id}"]`);
-                    const texto = textarea ? textarea.value.trim() : '';
-                    if (!texto) {
-                        alert('Escreva uma mensagem antes de enviar.');
-                        return;
-                    }
-                    e.target.disabled = true;
-                    e.target.innerText = 'Enviando...';
+                if (acao === 'excluir' && item) {
+                    if (!confirm(`Excluir o mimo "${item.nome}"? Esta ação não pode ser desfeita.`)) return;
+                    btn.disabled = true;
                     try {
-                        await API.enviarMensagemPresente(id, texto);
-                        carregarPresentes();
+                        await API.removerMimo(id);
+                        carregarMimos();
                     } catch (err) {
-                        alert(err.message || 'Erro ao enviar mensagem.');
-                        e.target.disabled = false;
-                        e.target.innerText = 'Enviar';
+                        alert(err.message || 'Erro ao excluir mimo.');
+                        btn.disabled = false;
                     }
                 }
             });
@@ -219,167 +225,131 @@ export default function PresentesNoivosView() {
         set('pix-config-txid', config.txid);
     }
 
-    async function carregarPresentes() {
-        const container = document.getElementById('lista-presentes-noivos');
+    async function carregarMimos() {
+        const container = document.getElementById('lista-mimos-noivos');
         if (!container) return;
 
         try {
-            const dados = await API.getPainelNoivosPresentes();
-            const presentes = dados.presentes || [];
-            presentesCache = presentes;
-
+            const dados = await API.getPainelMimos();
+            const mimos = dados.presentes || [];
+            mimosCache = mimos;
             preencherPixConfig(dados.pix_config || {});
 
-            if (presentes.length === 0) {
-                container.innerHTML = '<div class="text-muted">Nenhum presente cadastrado ainda.</div>';
+            if (!mimos.length) {
+                container.innerHTML = '<div class="text-muted text-center py-4">Nenhum mimo cadastrado ainda.</div>';
                 return;
             }
 
-            const disponiveis = presentes.filter(p => !p.reservado);
-            const reservados = presentes.filter(p => p.reservado);
-
-            const montarCard = (item) => {
-                const mensagens = (item.mensagens || []).map(m => `
-                    <div class="border rounded p-2 mb-1 bg-light small">
-                        <div class="text-muted" style="font-size:0.75rem;">${m.criado_em}</div>
-                        ${m.mensagem}
-                    </div>
-                `).join('');
-
-                const badgeStatus = item.recebido
-                    ? '<span class="badge bg-success">Recebido ✓</span>'
-                    : (item.reservado
-                        ? '<span class="badge bg-warning text-dark">Aguardando Recebimento</span>'
-                        : '<span class="badge bg-secondary">Disponível</span>');
-
-                const btnRecebido = item.reservado && !item.recebido
-                    ? `<button class="btn btn-success btn-sm btn-confirmar-recebido text-nowrap" data-presente-id="${item.id}">Confirmar Recebimento</button>`
-                    : '';
-
-                const areaConversa = item.reservado ? `
-                    <div class="mt-3 border-top pt-3">
-                        <strong class="small d-block mb-1">Conversa:</strong>
-                        ${mensagens || '<div class="text-muted small">Nenhuma mensagem ainda.</div>'}
-                        <div class="d-flex gap-2 mt-2">
-                            <textarea class="form-control form-control-sm" data-presente-msg="${item.id}" rows="2" placeholder="Escreva uma mensagem para ${item.comprador ? item.comprador.name : 'o convidado'}..."></textarea>
-                            <button class="btn btn-casamento btn-sm btn-enviar-msg text-nowrap" data-presente-id="${item.id}">Enviar</button>
-                        </div>
-                    </div>` : '';
-
-                const thumbHtml = item.imagem_url
-                    ? `<img src="${item.imagem_url}" alt="${item.nome}" class="rounded me-3 flex-shrink-0" style="width: 55px; height: 55px; object-fit: cover;" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=\'rounded me-3 flex-shrink-0 bg-light d-flex align-items-center justify-content-center\' style=\'width: 55px; height: 55px;\'><span class=\'fs-5\'>🎁</span></div>';">`
-                    : `<div class="rounded me-3 flex-shrink-0 bg-light d-flex align-items-center justify-content-center" style="width: 55px; height: 55px;"><span class="fs-5">🎁</span></div>`;
-
-                return `
-                    <div class="card mb-3 shadow-sm">
-                        <div class="card-body">
-                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
-                                <div class="d-flex align-items-center">
-                                    ${thumbHtml}
-                                    <div>
-                                        <h6 class="mb-1">${item.nome} <span class="text-muted fw-normal">(${item.valor_formatado})</span></h6>
-                                        ${item.descricao ? `<small class="text-muted d-block">${item.descricao}</small>` : ''}
-                                        <small class="text-muted">${item.reservado ? `Doador: ${item.comprador ? item.comprador.name : '—'}` : 'Aguardando presenteação'}</small>
-                                    </div>
-                                </div>
-                                <div class="d-flex gap-2 align-items-center flex-wrap">
-                                    ${badgeStatus}
-                                    ${btnRecebido}
-                                    <button class="btn btn-outline-primary btn-sm btn-editar-presente text-nowrap" data-presente-id="${item.id}">✏️ Editar</button>
-                                    <button class="btn btn-outline-secondary btn-sm btn-duplicar-presente text-nowrap" data-presente-id="${item.id}">📋 Duplicar</button>
-                                </div>
-                            </div>
-                            ${areaConversa}
-                        </div>
-                    </div>
-                `;
-            };
-
             container.innerHTML = `
-                ${disponiveis.length ? `
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <h6 class="mb-0">Disponíveis (${disponiveis.length})</h6>
-                    </div>
-                    ${disponiveis.map(montarCard).join('')}
-                ` : ''}
-                ${reservados.length ? `
-                    <div class="d-flex align-items-center justify-content-between mb-2 mt-4">
-                        <h6 class="mb-0">Reservados (${reservados.length})</h6>
-                    </div>
-                    ${reservados.map(montarCard).join('')}
-                ` : ''}
+                <div class="table-responsive">
+                    <table class="table table-salvia align-middle">
+                        <thead>
+                            <tr>
+                                <th>Mimo / Valor</th>
+                                <th>Status da reserva</th>
+                                <th>Quem reservou</th>
+                                <th>Recebimento</th>
+                                <th class="text-end">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${mimos.map(item => `
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">${escapeHtml(item.nome)}</div>
+                                        <div class="text-salvia small fw-semibold">${escapeHtml(item.valor_formatado || '—')}</div>
+                                        ${item.descricao ? `<div class="text-muted small">${escapeHtml(item.descricao)}</div>` : ''}
+                                    </td>
+                                    <td><span class="badge ${item.reservado ? 'badge-reservado' : 'badge-disponivel'}">${item.reservado ? 'Reservado' : 'Disponível'}</span></td>
+                                    <td>${item.reservado ? escapeHtml(item.reservado_por || 'Convidado') : '<span class="text-muted small">—</span>'}</td>
+                                    <td>
+                                        ${!item.reservado
+                                            ? '<span class="text-muted small">—</span>'
+                                            : (item.recebido
+                                                ? `<span class="badge badge-recebido">Recebido ✓</span>${item.recebido_em ? `<div class="text-muted mt-1" style="font-size:0.72rem;">${escapeHtml(item.recebido_em)}</div>` : ''}`
+                                                : '<span class="badge badge-pendente">Pendente</span>')}
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        ${item.reservado ? `<button class="btn btn-sm ${item.recebido ? 'btn-outline-secondary' : 'btn-celebracao'} me-1" data-acao="receber" data-id="${escapeHtml(item.id)}" title="${item.recebido ? 'Desmarcar recebimento' : 'Confirmar recebimento'}">${item.recebido ? '↩ Desmarcar' : '✓ Recebido'}</button>` : ''}
+                                        ${item.reservado ? `<button class="btn btn-outline-salvia btn-sm me-1" data-acao="liberar" data-id="${escapeHtml(item.id)}" title="Liberar reserva">🔓 Liberar</button>` : ''}
+                                        <button class="btn btn-outline-primary btn-sm me-1" data-acao="editar" data-id="${escapeHtml(item.id)}" title="Editar">✏️</button>
+                                        <button class="btn btn-outline-danger btn-sm" data-acao="excluir" data-id="${escapeHtml(item.id)}" title="Excluir">🗑️</button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
             `;
         } catch (err) {
-            container.innerHTML = `<span class="text-danger">Erro ao carregar presentes: ${err.message}</span>`;
+            container.innerHTML = `<span class="text-danger">Erro ao carregar mimos: ${err.message}</span>`;
         }
     }
 
     return `
-        <div class="card shadow-sm p-4 bg-white">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-                <h2 class="text-success mb-0">Gerenciar Presentes</h2>
-                <a class="btn btn-outline-secondary btn-sm" href="/dashboard" data-link>← Voltar ao Painel</a>
+        <div class="card-celebracao p-4 p-md-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+                <div>
+                    <p class="home-eyebrow mb-1">Painel dos Anfitriões</p>
+                    <h2 class="serif-font mb-0">Lista de Mimos</h2>
+                </div>
+                <a class="btn btn-outline-salvia btn-sm" href="/dashboard" data-link>← Voltar ao Resumo</a>
             </div>
 
-            <div class="mb-4 p-3 border rounded bg-light">
-                <h5 class="mb-2">💳 Configuração do PIX</h5>
-                <p class="text-muted small mb-3">Dados usados para gerar o QR Code PIX quando um convidado presenteia. A chave, o nome do recebedor e a cidade são incluídos no payload emitido aos convidados.</p>
-                <form id="form-pix-config" class="row g-2 align-items-end">
-                    <div class="col-md-4">
-                        <label class="form-label small mb-1">Chave PIX *</label>
-                        <input type="text" id="pix-config-chave" class="form-control" required maxlength="255" placeholder="Ex: noivos@casamento.com.br">
-                    </div>
+            <div class="mb-4 p-3 rounded-3 border bg-white">
+                <h5 class="mb-3">Cadastrar Novo Mimo</h5>
+                <form id="form-novo-mimo" class="row g-3 align-items-end">
                     <div class="col-md-3">
-                        <label class="form-label small mb-1">Nome do Recebedor *</label>
-                        <input type="text" id="pix-config-nome" class="form-control" required maxlength="25" placeholder="Ex: Lucas e Amanda">
+                        <label class="form-label small fw-semibold mb-1" for="novo-mimo-nome">Nome do mimo *</label>
+                        <input type="text" id="novo-mimo-nome" class="form-control" required maxlength="255" placeholder="Ex.: Jogo de panelas">
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label small mb-1">Cidade *</label>
-                        <input type="text" id="pix-config-cidade" class="form-control" required maxlength="15" placeholder="Ex: SAO PAULO">
+                        <label class="form-label small fw-semibold mb-1" for="novo-mimo-valor">Valor (R$)</label>
+                        <input type="text" id="novo-mimo-valor" class="form-control" inputmode="decimal" placeholder="Ex.: 150,00">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold mb-1" for="novo-mimo-descricao">Descrição (opcional)</label>
+                        <input type="text" id="novo-mimo-descricao" class="form-control" maxlength="500" placeholder="Ex.: Para a cozinha nova">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold mb-1" for="novo-mimo-imagem">Ícone / Imagem (opcional)</label>
+                        <input type="text" id="novo-mimo-imagem" class="form-control" placeholder="/images/sofa.png">
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" class="btn btn-celebracao">Adicionar Mimo</button>
+                    </div>
+                </form>
+            </div>
+
+            <h5 class="mb-3">Mimos Cadastrados</h5>
+            <div id="lista-mimos-noivos" class="mb-5"></div>
+
+            <details class="p-3 rounded-3 border bg-white">
+                <summary class="fw-semibold text-salvia" style="cursor:pointer;">💳 Configuração opcional do PIX (contribuições)</summary>
+                <p class="text-muted small mt-3 mb-3">Se desejar permitir contribuição via PIX ao reservar um mimo, preencha os dados abaixo. Sem chave configurada, o botão PIX não aparece para os convidados.</p>
+                <form id="form-pix-config" class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small mb-1" for="pix-config-chave">Chave PIX *</label>
+                        <input type="text" id="pix-config-chave" class="form-control" maxlength="255" placeholder="Ex.: alany@email.com">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1" for="pix-config-nome">Nome do Recebedor *</label>
+                        <input type="text" id="pix-config-nome" class="form-control" maxlength="25" placeholder="Ex.: ALANY E DANIEL">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1" for="pix-config-cidade">Cidade *</label>
+                        <input type="text" id="pix-config-cidade" class="form-control" maxlength="15" placeholder="Ex.: NATAL">
                     </div>
                     <div class="col-md-1">
-                        <label class="form-label small mb-1">MCC</label>
+                        <label class="form-label small mb-1" for="pix-config-mcc">MCC</label>
                         <input type="text" id="pix-config-mcc" class="form-control" maxlength="4" placeholder="0000">
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">TXID</label>
-                        <input type="text" id="pix-config-txid" class="form-control" maxlength="25" placeholder="***">
-                    </div>
-                    <div class="col-12 d-grid d-md-flex">
-                        <button type="submit" class="btn btn-casamento">Salvar Configuração</button>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" class="btn btn-outline-salvia">Salvar Configuração</button>
                     </div>
                 </form>
-            </div>
-
-            <div class="mb-4">
-                <h5 class="mb-3">Adicionar Novo Presente</h5>
-                <form id="form-novo-presente" class="row g-2 align-items-end">
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Nome do Presente *</label>
-                        <input type="text" id="novo-presente-nome" class="form-control" required maxlength="255" placeholder="Ex: Jogo de Panelas">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">Valor (R$)</label>
-                        <input type="text" id="novo-presente-valor" class="form-control" inputmode="decimal" placeholder="Ex: 250,00">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Link da Imagem (URL)</label>
-                        <input type="url" id="novo-presente-imagem" class="form-control" placeholder="https://.../foto.jpg">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Descrição (opcional)</label>
-                        <input type="text" id="novo-presente-descricao" class="form-control" maxlength="500" placeholder="Ex: 5 peças antiaderentes">
-                    </div>
-                    <div class="col-md-1 d-grid">
-                        <button type="submit" class="btn btn-casamento" title="Adicionar presente">+</button>
-                    </div>
-                </form>
-            </div>
-
-            <div>
-                <h5 class="mb-3">Todos os Presentes</h5>
-                <div id="lista-presentes-noivos"></div>
-            </div>
+                <input type="hidden" id="pix-config-txid" value="***">
+            </details>
         </div>
     `;
 }

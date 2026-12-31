@@ -9,52 +9,77 @@ class PresenteSeeder extends Seeder
 {
     public function run(): void
     {
-        $presentes = [
+        // Mimos simbólicos convertidos em contribuições para montar o novo lar.
+        $mimos = [
             [
-                'nome' => 'Cotas para Lua de Mel em Cancún',
-                'descricao' => 'Contribua para os noivos curtirem um jantar romântico à beira-mar.',
-                'valor_estimado' => 250.00,
-                'imagem_url' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
+                'nome' => 'Um brinde à nova idade 🎂',
+                'descricao' => 'Um mimo simbólico para celebrar o novo ciclo da Alany.',
+                'valor_estimado' => 80.00,
+                'imagem_url' => '/images/luminaria.png',
             ],
             [
-                'nome' => 'Jogo de Panelas Antiaderentes Premium',
-                'descricao' => 'Conjunto completo com 5 peças para a cozinha da casa nova.',
-                'valor_estimado' => 380.00,
-                'imagem_url' => 'https://images.unsplash.com/photo-1584992236310-6edddc08acff?auto=format&fit=crop&w=600&q=80',
+                'nome' => 'As chaves do nosso lar 🔑',
+                'descricao' => 'Contribuição simbólica para dar o primeiro passo na casa nova.',
+                'valor_estimado' => 150.00,
+                'imagem_url' => '/images/icone-local.png',
             ],
             [
-                'nome' => 'Fritadeira Elétrica Air Fryer 4L',
-                'descricao' => 'Praticidade e saúde no dia a dia do casal.',
-                'valor_estimado' => 320.00,
-                'imagem_url' => 'https://images.unsplash.com/photo-1585515320310-259814833e62?auto=format&fit=crop&w=600&q=80',
+                'nome' => 'Jogo de cama para noites aconchegantes',
+                'descricao' => 'Conjunto de cama para o quarto do novo lar.',
+                'valor_estimado' => 220.00,
+                'imagem_url' => '/images/jogodecama.png',
             ],
             [
-                'nome' => 'Cafeteira Elétrica com Jarra Inox',
-                'descricao' => 'Café quentinho garantido todas as manhãs.',
-                'valor_estimado' => 190.00,
-                'imagem_url' => 'https://images.unsplash.com/photo-1517668808822-9ebe02f2a698?auto=format&fit=crop&w=600&q=80',
+                'nome' => 'Luminária de cantinho',
+                'descricao' => 'Uma luz quentinha para a sala ou para o quarto.',
+                'valor_estimado' => 120.00,
+                'imagem_url' => '/images/luminaria.png',
             ],
             [
-                'nome' => 'Aparelho de Jantar 20 Peças de Porcelana',
-                'descricao' => 'Para receber a família e os amigos com todo o carinho.',
+                'nome' => 'Mesa para receber os amigos',
+                'descricao' => 'Para os jantares e brindes que ainda vêm por aí.',
+                'valor_estimado' => 350.00,
+                'imagem_url' => '/images/mesa.png',
+            ],
+            [
+                'nome' => 'Móveis para a sala nova',
+                'descricao' => 'Contribuição para deixar a sala com a nossa cara.',
+                'valor_estimado' => 400.00,
+                'imagem_url' => '/images/moveissala.png',
+            ],
+            [
+                'nome' => 'Móvel planejado sob medida',
+                'descricao' => 'Ajudando a organizar cada cantinho do novo lar.',
+                'valor_estimado' => 500.00,
+                'imagem_url' => '/images/movelplanejado.png',
+            ],
+            [
+                'nome' => 'Sofá para as tardes de descanso',
+                'descricao' => 'Para receber visitas e relaxar depois de cada conquista.',
+                'valor_estimado' => 600.00,
+                'imagem_url' => '/images/sofa.png',
+            ],
+            [
+                'nome' => 'Smart TV para as noites em família',
+                'descricao' => 'Para os filmes, séries e risadas na sala nova.',
+                'valor_estimado' => 550.00,
+                'imagem_url' => '/images/TV.png',
+            ],
+            [
+                'nome' => 'Ar-condicionado para o nosso ninho',
+                'descricao' => 'Conforto para os dias quentes de Natal.',
                 'valor_estimado' => 450.00,
-                'imagem_url' => 'https://images.unsplash.com/photo-1615865417236-d67f9104fa28?auto=format&fit=crop&w=600&q=80',
-            ],
-            [
-                'nome' => 'Robô Aspirador de Pó Inteligente',
-                'descricao' => 'Ajuda na limpeza diária para sobra mais tempo para o casal.',
-                'valor_estimado' => 590.00,
-                'imagem_url' => 'https://images.unsplash.com/photo-1558317374-067fb5f30001?auto=format&fit=crop&w=600&q=80',
+                'imagem_url' => '/images/arcondicionado.png',
             ],
         ];
 
-        foreach ($presentes as $item) {
+        foreach ($mimos as $mimo) {
             Presente::firstOrCreate(
-                ['nome' => $item['nome']],
+                ['nome' => $mimo['nome']],
                 [
-                    'descricao' => $item['descricao'],
-                    'valor_estimado' => $item['valor_estimado'],
-                    'imagem_url' => $item['imagem_url'],
+                    'descricao' => $mimo['descricao'],
+                    'valor_estimado' => $mimo['valor_estimado'],
+                    'imagem_url' => $mimo['imagem_url'],
                 ]
             );
         }
